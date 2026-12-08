@@ -1,91 +1,93 @@
 # 🐦 Bem-te-vi
 
-> Seu assistente de inteligência de notícias. Lê feeds RSS de tecnologia e mercado financeiro, analisa com IA, e te manda um resumo diário no Telegram.
+> Your news intelligence assistant. It reads tech and financial-market RSS feeds, analyzes them with AI and sends you a daily digest on Telegram.
 
-O bem-te-vi é um passarinho brasileiro cujo nome quer dizer literalmente *"bem te vi"* — e é isso que ele faz: vê as notícias por você e te conta o que importa.
+The bem-te-vi (great kiskadee) is a Brazilian bird whose name literally means *"I saw you well"*, and that's what it does: it watches the news for you and tells you what matters.
 
 ![Python](https://img.shields.io/badge/python-3.11+-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 [![CI](https://github.com/Eduardozsw/Bem-te-vi/actions/workflows/ci.yml/badge.svg)](https://github.com/Eduardozsw/Bem-te-vi/actions/workflows/ci.yml)
 
-## ✨ Funcionalidades
+## ✨ Features
 
-- 📥 Coleta de feeds RSS (tecnologia e mercado financeiro), configuráveis em `config.yaml`
-- 🧠 Análise e pontuação de relevância com IA
-- 🔗 Deduplicação semântica (a mesma notícia de várias fontes vira um item só)
-- 📱 Relatório diário enxuto no Telegram: só os melhores itens, com link para a fonte
-- ☁️ Roda de graça no GitHub Actions (agendado)
-- 🔌 IA na **nuvem** (OpenAI, Anthropic, OpenRouter…) ou **local** (Ollama e afins) — sua escolha
-- 🔁 Retries com backoff e timeout nas chamadas de IA; falhas parciais aparecem no relatório
-- 📊 Registro de cada execução em SQLite (status, volumes, lotes com falha, tokens, custo)
-- 👤 Perfil opcional: marca **qual projeto/ativo seu** cada notícia afeta
+- 📥 Collects RSS feeds (tech and financial markets), configured in `config.yaml`
+- 🧠 AI analysis and relevance scoring
+- 🔗 Semantic deduplication (the same story from several sources becomes a single item)
+- 📱 Lean daily report on Telegram: only the best items, each linked to its source
+- ☁️ Runs for free on GitHub Actions (scheduled)
+- 🔌 AI in the **cloud** (OpenAI, Anthropic, OpenRouter…) or **local** (Ollama and similar): your choice
+- 🔁 Retries with backoff and timeouts on AI calls; partial failures show up in the report
+- 📊 Every run is recorded in SQLite (status, volumes, failed batches, tokens, cost)
+- 👤 Optional profile: tags **which of your projects or assets** each story affects
 
-## 🔍 Como funciona
+## 🔍 How it works
 
 ```
-RSS  →  deduplicação  →  análise (IA)  →  relatório no Telegram
+RSS  →  deduplication  →  analysis (AI)  →  Telegram report
 ```
 
-O processamento de notícias não guarda estado entre rodadas. O único estado persistido é o
-registro de execuções (`runs`), usado para monitoramento — veja [📊 Monitoramento](#-monitoramento).
+News processing keeps no state between runs. The only persisted state is the run log
+(`runs`), used for monitoring; see [📊 Monitoring](#-monitoring).
 
-## 🚀 Início rápido
+## 🚀 Quick start
 
 ```bash
 git clone https://github.com/Eduardozsw/Bem-te-vi.git
 cd Bem-te-vi
 pip install -r requirements.txt
-cp .env.example .env   # preencha suas chaves
+cp .env.example .env   # fill in your keys
 python main.py
 ```
 
-## ⚙️ Configuração (`.env`)
+## ⚙️ Configuration (`.env`)
 
-| Variável | Obrigatória | Descrição |
+| Variable | Required | Description |
 |---|---|---|
-| `TELEGRAM_BOT_TOKEN` | sim | Token do bot (via @BotFather) |
-| `TELEGRAM_CHAT_ID` | sim | Seu chat id no Telegram |
-| `LLM_MODEL` | não | Modelo no formato LiteLLM (default: `gpt-4o-mini`) |
-| `LLM_API_KEY` | se usar nuvem | Chave do provedor de IA (OpenAI, Anthropic, OpenRouter…) |
-| `LLM_API_BASE` | só local | Endpoint do provedor local (ex: `http://localhost:11434`) |
-| `USER_PROFILE` | não | Perfil em YAML (uso como secret no Actions; local use `profile.yaml`) |
-| `LLM_NUM_RETRIES` | não | Tentativas extras em erros transitórios da IA (default: `3`) |
-| `LLM_TIMEOUT` | não | Timeout por chamada à IA, em segundos (default: `60`) |
-| `RUNS_DB` | não | Caminho do SQLite com o registro de execuções (default: `data/runs.db`) |
-| `REPORT_MIN_RELEVANCE` | não | Nota mínima (0–10) para um item entrar no relatório (default: `7`) |
-| `REPORT_MAX_HIGHLIGHTS` | não | Quantos itens aparecem com análise completa (default: `5`) |
+| `TELEGRAM_BOT_TOKEN` | yes | Bot token (from @BotFather) |
+| `TELEGRAM_CHAT_ID` | yes | Your Telegram chat id |
+| `LLM_MODEL` | no | Model in LiteLLM format (default: `gpt-4o-mini`) |
+| `LLM_API_KEY` | for cloud | AI provider key (OpenAI, Anthropic, OpenRouter…) |
+| `LLM_API_BASE` | local only | Local provider endpoint (e.g. `http://localhost:11434`) |
+| `USER_PROFILE` | no | Profile in YAML (used as a secret on Actions; locally use `profile.yaml`) |
+| `LLM_NUM_RETRIES` | no | Extra attempts on transient AI errors (default: `3`) |
+| `LLM_TIMEOUT` | no | Timeout per AI call, in seconds (default: `60`) |
+| `RUNS_DB` | no | Path to the SQLite run log (default: `data/runs.db`) |
+| `REPORT_MIN_RELEVANCE` | no | Minimum score (0–10) for an item to make the report (default: `7`) |
+| `REPORT_MAX_HIGHLIGHTS` | no | How many items appear with the full analysis (default: `5`) |
 
-## 📱 O relatório
+## 📱 The report
 
-- Os itens com nota ≥ `REPORT_MIN_RELEVANCE` são ordenados pela nota. Os `REPORT_MAX_HIGHLIGHTS`
-  primeiros saem com a análise completa (resumo, por que importa, impactos, ações).
-- Os demais itens relevantes aparecem em **➕ Também relevantes**, uma linha cada (até 10).
-- O que ficou abaixo do corte só é **contado** no cabeçalho, sem lista.
-- Todo título é um link para o artigo original.
-- Em dia sem nada relevante, o relatório diz isso numa linha em vez de encher a mensagem.
+The bot writes the report in Portuguese; the report text quoted in this README is translated.
 
-## 🧠 Escolha do modelo
+- Items scoring ≥ `REPORT_MIN_RELEVANCE` are sorted by score. The first `REPORT_MAX_HIGHLIGHTS`
+  come with the full analysis (summary, why it matters, impacts, actions).
+- The other relevant items appear under **➕ Also relevant**, one line each (up to 10).
+- Items below the cut are only **counted** in the header, not listed.
+- Every title links to the original article.
+- On a day with nothing relevant, the report says so in one line instead of filling the message.
 
-Usa [LiteLLM](https://docs.litellm.ai/) — qualquer provedor suportado por ele
-funciona (OpenAI, Anthropic, OpenRouter, Gemini, Ollama local…). É só apontar
-`LLM_MODEL` para a string certa e dar a chave em `LLM_API_KEY`.
+## 🧠 Choosing a model
 
-**Nuvem — default `gpt-4o-mini` (OpenAI), bom custo-benefício:**
+It uses [LiteLLM](https://docs.litellm.ai/), so any provider LiteLLM supports
+works (OpenAI, Anthropic, OpenRouter, Gemini, local Ollama…). Just point
+`LLM_MODEL` at the right string and put the key in `LLM_API_KEY`.
+
+**Cloud: default `gpt-4o-mini` (OpenAI), good value for money:**
 ```
 LLM_MODEL=gpt-4o-mini
 LLM_API_KEY=sk-...
 ```
 
-**Nuvem — Anthropic (alternativa):**
+**Cloud: Anthropic (alternative):**
 ```
 LLM_MODEL=claude-haiku-4-5-20251001
 LLM_API_KEY=sk-ant-...
 ```
 
-**Local (Ollama) — grátis, sem chave de API:**
+**Local (Ollama): free, no API key:**
 ```bash
-# 1. instale o Ollama: https://ollama.com
-# 2. baixe um modelo
+# 1. install Ollama: https://ollama.com
+# 2. pull a model
 ollama pull qwen2.5:7b
 ```
 ```
@@ -93,131 +95,130 @@ LLM_MODEL=ollama/qwen2.5:7b
 LLM_API_BASE=http://localhost:11434
 ```
 
-## 👤 Perfil personalizado (opcional)
+## 👤 Custom profile (optional)
 
-Por padrão a análise é genérica. Se você contar ao bot sobre seus projetos e
-investimentos, ele passa a marcar **quais deles cada notícia afeta**
-(`🏷️ Afeta: …`) e escreve o "por que importa" e as ações sob a sua ótica.
+By default the analysis is generic. If you tell the bot about your projects and
+investments, it starts tagging **which of them each story affects**
+(`🏷️ Affects: …`) and writes "why it matters" and the actions from your point of view.
 
-> ⚠️ **A personalização só acontece com o perfil definido.** Sem `profile.yaml`
-> (local) ou o secret `USER_PROFILE` (no Actions), o bot roda normalmente, mas
-> **sem as tags `🏷️ Afeta` e sem as ações sob medida** — a análise fica genérica.
-> Quer o relatório personalizado? O perfil é obrigatório.
+> ⚠️ **Personalization only happens when a profile is set.** Without `profile.yaml`
+> (local) or the `USER_PROFILE` secret (on Actions), the bot runs normally, but
+> **without the `🏷️ Affects` tags and without tailored actions**: the analysis stays generic.
+> Want a personalized report? The profile is required.
 
-O perfil é um **dicionário aninhado livre** — cada projeto/ativo é uma entrada
-nomeada com os campos que você quiser. O nome da entrada é o que aparece na tag.
+The profile is a **free-form nested dictionary**: each project or asset is a named entry
+with whatever fields you want. The entry's name is what shows up in the tag.
 
 ```yaml
 # profile.yaml
-projetos:
-  MeuApp:
-    descricao: "o que o projeto faz"
-    stack: "tecnologias relevantes, ex: depende de LLMs locais"
-    o_que_me_importa: "custo de inferência, modelos pequenos bons"
-investimentos:
-  renda_fixa:
-    posicoes: "CDB de liquidez diária, RDB"
-    o_que_me_importa: "Selic, CDI, IPCA — afetam o rendimento"
+projects:
+  MyApp:
+    description: "what the project does"
+    stack: "relevant technologies, e.g. depends on local LLMs"
+    what_i_care_about: "inference cost, good small models"
+investments:
+  fixed_income:
+    positions: "daily-liquidity CDBs, RDB"
+    what_i_care_about: "Selic, CDI, IPCA: they drive the yield"
 ```
 
-Aí uma notícia relevante chega assim:
+A relevant story then arrives like this (translated):
 
 ```
-🔴 [8/10] Novo modelo Qwen 3B supera Llama 8B
-🏷️ Afeta: MeuApp
-📌 Fonte: Hacker News
+🔴 [8/10] New Qwen 3B model beats Llama 8B
+🏷️ Affects: MyApp
+📌 Source: Hacker News
 
-Por que importa: roda no seu hardware atual com menos VRAM.
-Ações possíveis:
-• Testar qwen3:3b no MeuApp
+Why it matters: runs on your current hardware with less VRAM.
+Possible actions:
+• Try qwen3:3b in MyApp
 ```
 
-**Local:** copie `profile.example.yaml` para `profile.yaml` e edite. O arquivo é
-ignorado pelo Git — seus dados ficam só na sua máquina.
+**Local:** copy `profile.example.yaml` to `profile.yaml` and edit it. The file is
+ignored by Git, so your data stays on your machine.
 
-**No GitHub Actions:** cole o conteúdo do perfil no secret `USER_PROFILE`.
+**On GitHub Actions:** paste the profile's contents into the `USER_PROFILE` secret.
 
-Sem perfil (arquivo ausente e secret vazio), nada muda — a análise segue
-genérica, idêntica ao comportamento sem essa funcionalidade.
+Without a profile (no file and an empty secret), nothing changes: the analysis stays
+generic, identical to the behavior without this feature.
 
 ## 💻 Hardware
 
-Escolha o modelo conforme sua máquina:
+Pick the model for your machine:
 
-| Hardware | `LLM_MODEL` | `LLM_API_BASE` | Nota |
+| Hardware | `LLM_MODEL` | `LLM_API_BASE` | Note |
 |---|---|---|---|
-| Nuvem (qualquer máquina) | `gpt-4o-mini` *(default)* ou `claude-haiku-4-5-20251001` | — | precisa `LLM_API_KEY` |
-| CPU apenas | `ollama/qwen2.5:3b` | `http://localhost:11434` | funciona, lento |
-| GPU 6–8 GB | `ollama/qwen2.5:7b` | `http://localhost:11434` | recomendado p/ maioria |
-| GPU 12–16 GB | `ollama/qwen2.5:14b` | `http://localhost:11434` | melhor qualidade |
-| GPU 24 GB+ | `ollama/qwen2.5:32b` | `http://localhost:11434` | mais perto da nuvem |
+| Cloud (any machine) | `gpt-4o-mini` *(default)* or `claude-haiku-4-5-20251001` | — | needs `LLM_API_KEY` |
+| CPU only | `ollama/qwen2.5:3b` | `http://localhost:11434` | works, slow |
+| 6–8 GB GPU | `ollama/qwen2.5:7b` | `http://localhost:11434` | recommended for most |
+| 12–16 GB GPU | `ollama/qwen2.5:14b` | `http://localhost:11434` | better quality |
+| 24 GB+ GPU | `ollama/qwen2.5:32b` | `http://localhost:11434` | closest to the cloud |
 
-## 💬 Setup do Telegram
+## 💬 Telegram setup
 
-1. Fale com o [@BotFather](https://t.me/BotFather), mande `/newbot` e siga os passos → você recebe o `TELEGRAM_BOT_TOKEN`.
-2. Envie qualquer mensagem ao seu bot (obrigatório para ele poder te responder).
-3. Descubra seu `TELEGRAM_CHAT_ID` falando com o [@userinfobot](https://t.me/userinfobot).
+1. Talk to [@BotFather](https://t.me/BotFather), send `/newbot` and follow the steps → you get the `TELEGRAM_BOT_TOKEN`.
+2. Send any message to your bot (required so it can reply to you).
+3. Find your `TELEGRAM_CHAT_ID` by talking to [@userinfobot](https://t.me/userinfobot).
 
-## 🤖 Rodando no GitHub Actions
+## 🤖 Running on GitHub Actions
 
-O workflow `.github/workflows/daily.yml` roda diariamente (10h17 UTC). Configure os *secrets* do repositório:
+The `.github/workflows/daily.yml` workflow runs daily (10:17 UTC). Set these repository *secrets*:
 
-- `LLM_API_KEY` (chave do seu provedor de IA — OpenAI, Anthropic…)
+- `LLM_API_KEY` (your AI provider key: OpenAI, Anthropic…)
 - `TELEGRAM_BOT_TOKEN`
 - `TELEGRAM_CHAT_ID`
-- `USER_PROFILE` (opcional — conteúdo do seu `profile.yaml` para análise personalizada)
+- `USER_PROFILE` (optional: the contents of your `profile.yaml` for personalized analysis)
 
-> ⚠️ Em repositórios públicos, o GitHub **desativa workflows agendados após 60 dias sem atividade**
-> no repositório. Se o relatório parar de chegar, veja a aba *Actions* e reative o workflow
+> ⚠️ In public repositories, GitHub **disables scheduled workflows after 60 days without activity**
+> in the repository. If the report stops arriving, check the *Actions* tab and re-enable the workflow
 > (`gh workflow enable daily.yml`).
 
-O workflow `.github/workflows/ci.yml` roda os testes em todo push e pull request (sem secrets —
-todas as chamadas externas são mockadas).
+The `.github/workflows/ci.yml` workflow runs the tests on every push and pull request (no secrets:
+every external call is mocked).
 
-## 📊 Monitoramento
+## 📊 Monitoring
 
-**No relatório:** falhas parciais (feed fora do ar, deduplicação que falhou, lote de análise que
-falhou) aparecem no rodapé ⚠️ da mensagem — ex.: `Análise: 1 de 3 lotes falharam (10 artigos não
-analisados)`. Um crash do pipeline dispara um alerta 🚨 no Telegram e encerra com código 1.
+**In the report:** partial failures (a feed that's down, a deduplication that failed, an analysis batch
+that failed) show up in the message's ⚠️ footer, e.g. `Analysis: 1 of 3 batches failed (10 articles not
+analyzed)` (translated). A pipeline crash sends a 🚨 alert on Telegram and exits with code 1.
 
-**Registro de execuções:** cada execução grava uma linha na tabela `runs` de um SQLite
-(schema escrito à mão em [`sql/schema.sql`](sql/schema.sql)):
+**Run log:** every run writes one row to the `runs` table of a SQLite database
+(hand-written schema in [`sql/schema.sql`](sql/schema.sql)):
 
-| Coluna | Conteúdo |
+| Column | Contents |
 |---|---|
-| `started_at` / `finished_at` | início e fim (UTC, ISO 8601) |
-| `status` | `success`, `partial` (houve avisos ou lotes com falha) ou `failed` (crash ou entrega falhou) |
-| `articles_collected` / `articles_after_dedup` | volume antes e depois da deduplicação |
-| `batches_total` / `batches_failed` | lotes enviados à IA e quantos falharam |
-| `prompt_tokens` / `completion_tokens` / `cost_usd` | uso e custo estimado pelo LiteLLM |
-| `model`, `warnings` (JSON), `error` | contexto para diagnóstico |
+| `started_at` / `finished_at` | start and end (UTC, ISO 8601) |
+| `status` | `success`, `partial` (there were warnings or failed batches) or `failed` (crash or delivery failed) |
+| `articles_collected` / `articles_after_dedup` | volume before and after deduplication |
+| `batches_total` / `batches_failed` | batches sent to the AI and how many failed |
+| `prompt_tokens` / `completion_tokens` / `cost_usd` | usage and cost estimated by LiteLLM |
+| `model`, `warnings` (JSON), `error` | context for diagnosis |
 
-No Actions, o `runs.db` é versionado na branch **`data`** (um commit por execução) e também sobe
-como artefato da execução. Para ver as métricas:
+On Actions, `runs.db` is versioned on the **`data`** branch (one commit per run) and is also uploaded
+as a run artifact. To see the metrics:
 
 ```bash
 git fetch origin data && git show origin/data:runs.db > runs.db
 sqlite3 runs.db < sql/queries.sql
 ```
 
-[`sql/queries.sql`](sql/queries.sql) traz N de execuções, taxa de sucesso, % de lotes com falha,
-redução da deduplicação, custo e duração média.
+[`sql/queries.sql`](sql/queries.sql) gives the number of runs, success rate, % of failed batches,
+deduplication reduction, cost and average duration.
 
-**Limitações conhecidas:**
-- O retry é feito pelo LiteLLM (`num_retries`) e só cobre erros transitórios (timeout, conexão,
-  5xx, rate limit). Os testes verificam que os parâmetros são passados, não o comportamento
-  interno do LiteLLM.
-- `cost_usd` é uma estimativa pela tabela de preços do LiteLLM; fica `NULL` quando o modelo não
-  tem preço conhecido (ex.: modelos locais) — nunca é gravado como 0.
-- O histórico começa na primeira execução com esta versão; rodadas anteriores não foram registradas.
+**Known limitations:**
+- Retries are handled by LiteLLM (`num_retries`) and only cover transient errors (timeout, connection,
+  5xx, rate limit). The tests check that the parameters are passed, not LiteLLM's internal behavior.
+- `cost_usd` is an estimate from LiteLLM's price table; it is `NULL` when the model has no known
+  price (e.g. local models) and is never written as 0.
+- The history starts with the first run of this version; earlier runs weren't recorded.
 
-## 🤝 Contribuindo
+## 🤝 Contributing
 
-PRs e issues são bem-vindos. Rode os testes antes de abrir um PR:
+PRs and issues are welcome. Run the tests before opening a PR:
 ```bash
 python -m pytest
 ```
 
-## 📄 Licença
+## 📄 License
 
 MIT.
